@@ -14,6 +14,7 @@ not contain an autonomous agent or a UI.
 - `create_force_stroke_and_energy_plots` creates LS-DYNA `binout` energy-balance
   and force-versus-stroke PNG charts.
 
+## Retained PoC utilities (not MCP tools)These scripts remain under MCP workflow ownership as technical PoC utilities, butare not agent-callable and do not add MCP tools:- ERFH5 force-versus-stroke extraction and chart rendering- ERFH5 and LS-DYNA reader diagnostics- ERFH5 converted-state preview renderingTheir result definitions and units require engineering validation before design use.
 Solver inputs, generated artifacts, virtual environments, and credentials are
 local-only and ignored by Git.
 
