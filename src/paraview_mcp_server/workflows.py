@@ -5,8 +5,11 @@ from __future__ import annotations
 import subprocess
 import sys
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
+from .contracts import ResultKind
+from .inspection import identify_result, inspect_result as inspect_capabilities
 from .storage import publish_artifact
 from .settings import McpSettings, validate_input_file
 
@@ -47,36 +50,18 @@ def _result(artifact: Path, publication_key: str, **details: object) -> dict[str
     }
 
 
-def identify_solver_result(input_path: Path) -> dict[str, str]:
-    """Identify the result types exposed by this proof-of-concept."""
-    name = input_path.name.lower()
-    suffix = input_path.suffix.lower()
-    if suffix == ".erfh5":
-        return {"solver": "erfh5", "workflow": "conversion before ParaView animation"}
-    if name.startswith("d3plot") or suffix == ".d3plot":
-        return {"solver": "ls-dyna", "workflow": "native ParaView animation"}
-    if name.startswith("binout"):
-        return {"solver": "ls-dyna", "workflow": "binout extraction before ParaView plots"}
-    return {"solver": "unknown", "workflow": "not supported by this PoC"}
-
-
-def inspect_result(input_path: Path) -> dict[str, object]:
-    path = _input_file(input_path)
-    result = identify_solver_result(path)
-    if result["solver"] == "unknown":
-        return {"status": "not_supported", "input_path": str(path), **result}
-    return {
-        "status": "supported",
-        "input_path": str(path),
-        "file_size_bytes": path.stat().st_size,
-        **result,
-        "validation_note": "Support indicates technical workflow coverage, not engineering validation.",
-    }
+def inspect_result(
+    input_path: Path,
+    *,
+    metadata_probe: Callable[[Path, ResultKind], dict[str, object]] | None = None,
+) -> dict[str, object]:
+    """Return contract-versioned capabilities for a configured local input."""
+    return inspect_capabilities(input_path, SETTINGS, metadata_probe=metadata_probe)
 
 
 def create_lsdyna_animation(d3plot_path: Path, max_frames: int = 24, fps: float = 10.0) -> dict[str, object]:
     input_file = _input_file(d3plot_path)
-    if identify_solver_result(input_file)["workflow"] != "native ParaView animation":
+    if identify_result(input_file) != "lsdyna-d3plot":
         raise ValueError("create_lsdyna_animation requires an LS-DYNA d3plot file")
     if max_frames < 1:
         raise ValueError("max_frames must be at least 1")
@@ -92,7 +77,7 @@ def create_lsdyna_animation(d3plot_path: Path, max_frames: int = 24, fps: float 
 
 def create_erfh5_animation(erfh5_path: Path, state_count: int = 24, fps: float = 10.0) -> dict[str, object]:
     input_file = _input_file(erfh5_path)
-    if identify_solver_result(input_file)["solver"] != "erfh5":
+    if identify_result(input_file) != "erfh5":
         raise ValueError("create_erfh5_animation requires an ERFH5 result file")
     if state_count < 1:
         raise ValueError("state_count must be at least 1")
@@ -108,7 +93,7 @@ def create_erfh5_animation(erfh5_path: Path, state_count: int = 24, fps: float =
 
 def create_lsdyna_plots(binout_path: Path) -> dict[str, object]:
     input_file = _input_file(binout_path)
-    if identify_solver_result(input_file)["workflow"] != "binout extraction before ParaView plots":
+    if identify_result(input_file) != "lsdyna-binout":
         raise ValueError("create_lsdyna_plots requires an LS-DYNA binout file")
     run_dir, csv_dir = _run_directory("lsdyna_history_plots"), None
     csv_dir = run_dir / "csv"

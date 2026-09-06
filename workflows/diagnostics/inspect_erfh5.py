@@ -1,6 +1,7 @@
 """Print the arrays and reader selections ParaView exposes for an ERFH5 file."""
 
-import sys
+import argparse
+import json
 
 from paraview.simple import OpenDataFile
 
@@ -26,24 +27,27 @@ def inspect(filename, selected_variables=None):
 
     data = reader.GetDataInformation()
     timesteps = list(reader.TimestepValues) if hasattr(reader, "TimestepValues") else []
-    print(f"Input: {filename}")
-    print(f"Reader: {reader.GetXMLName()}")
-    print(f"Points: {data.GetNumberOfPoints()}")
-    print(f"Cells: {data.GetNumberOfCells()}")
-    print(f"Timesteps: {len(timesteps)}")
-    print("Reader properties: " + ", ".join(reader.ListProperties()))
-    print("Reader variables: " + (", ".join(variables) if variables else "(none)"))
-    print(
-        "Point arrays: "
-        + (", ".join(array_names(reader.GetPointDataInformation())) or "(none)")
-    )
-    print(
-        "Cell arrays: "
-        + (", ".join(array_names(reader.GetCellDataInformation())) or "(none)")
-    )
+    return {
+        "reader": reader.GetXMLName(),
+        "point_count": data.GetNumberOfPoints(),
+        "cell_count": data.GetNumberOfCells(),
+        "point_arrays": array_names(reader.GetPointDataInformation()),
+        "cell_arrays": array_names(reader.GetCellDataInformation()),
+        "reader_variables": variables,
+        "timestep_count": len(timesteps),
+        "first_time": timesteps[0] if timesteps else None,
+        "last_time": timesteps[-1] if timesteps else None,
+    }
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        raise SystemExit("Usage: pvpython inspect_erfh5.py /path/to/result.erfh5 [variable ...]")
-    inspect(sys.argv[1], sys.argv[2:] or None)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input")
+    parser.add_argument("variables", nargs="*")
+    parser.add_argument("--json-output", action="store_true")
+    arguments = parser.parse_args()
+    inventory = inspect(arguments.input, arguments.variables or None)
+    if arguments.json_output:
+        print(json.dumps(inventory))
+    else:
+        print(json.dumps(inventory, indent=2))

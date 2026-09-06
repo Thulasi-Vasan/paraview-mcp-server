@@ -67,5 +67,34 @@ def test_animation_rejects_result_outside_configured_input_root(monkeypatch, tmp
         workflows.create_lsdyna_animation(outside_d3plot, max_frames=1)
 
 
+def test_animation_uses_result_kind_not_legacy_workflow_description(monkeypatch, tmp_path):
+    """Processing routing remains independent from presentation-only workflow text."""
+    from paraview_mcp_server import workflows
+    from paraview_mcp_server.settings import McpSettings
+
+    d3plot = tmp_path / "inputs" / "d3plot"
+    d3plot.parent.mkdir()
+    d3plot.touch()
+    settings = McpSettings(d3plot.parent, tmp_path / "outputs", tmp_path / "pvbatch")
+    monkeypatch.setattr(workflows, "SETTINGS", settings)
+    monkeypatch.setattr(workflows, "OUTPUT_ROOT", settings.output_root)
+    monkeypatch.setattr(workflows, "run_command", lambda command: None)
+    monkeypatch.setattr(
+        workflows,
+        "publish_artifact",
+        lambda artifact, key: {"status": "not-configured", "s3_uri": None, "url": None},
+    )
+    monkeypatch.setattr(
+        workflows,
+        "identify_solver_result",
+        lambda path: (_ for _ in ()).throw(AssertionError("legacy workflow text was used")),
+        raising=False,
+    )
+
+    result = workflows.create_lsdyna_animation(d3plot, max_frames=1)
+
+    assert result["solver"] == "ls-dyna"
+
+
 if __name__ == "__main__":
     unittest.main()
