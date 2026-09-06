@@ -2,22 +2,20 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 import uuid
 from pathlib import Path
 
 from .storage import publish_artifact
+from .settings import McpSettings, validate_input_file
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = PROJECT_ROOT / "workflows"
-OUTPUT_ROOT = PROJECT_ROOT / "outputs" / "mcp_server"
-PVBATCH = Path(os.environ.get(
-    "PARAVIEW_MCP_PVBATCH",
-    "/home/sasuke/apps/ParaView-6.1.1-MPI-Linux-Python3.12-x86_64/bin/pvbatch",
-))
+SETTINGS = McpSettings.from_environment()
+OUTPUT_ROOT = SETTINGS.output_root
+PVBATCH = SETTINGS.pvbatch
 
 
 def run_command(command: list[str]) -> None:
@@ -29,10 +27,7 @@ def run_command(command: list[str]) -> None:
 
 
 def _input_file(path: str | Path) -> Path:
-    resolved = Path(path).expanduser().resolve()
-    if not resolved.is_file():
-        raise FileNotFoundError(f"Solver-result file not found: {resolved}")
-    return resolved
+    return validate_input_file(Path(path), SETTINGS.input_root)
 
 
 def _run_directory(workflow: str) -> Path:
