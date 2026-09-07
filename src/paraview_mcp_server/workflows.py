@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .contracts import ActionResult, Artifact, Publication, ResultKind, model_dict
-from .inspection import identify_result, inspect_result as inspect_capabilities
+from .inspection import HISTORY_SERIES, identify_result, inspect_result as inspect_capabilities
 from .storage import publish_artifact
 from .settings import McpSettings, validate_input_file
 
@@ -21,7 +21,6 @@ SETTINGS = McpSettings.from_environment()
 OUTPUT_ROOT = SETTINGS.output_root
 PVBATCH = SETTINGS.pvbatch
 CAMERAS = {"isometric", "front", "side", "top"}
-HISTORY_SERIES = {"global-energy", "part-energy", "section-force", "node-displacement"}
 
 
 def run_command(command: list[str]) -> None:

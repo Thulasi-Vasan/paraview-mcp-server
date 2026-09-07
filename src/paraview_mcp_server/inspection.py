@@ -39,6 +39,12 @@ _FORCE_STROKE_REQUIREMENTS = {
     "secforc": {"time", "ids", "x_force"},
     "nodout": {"time", "ids", "x_displacement"},
 }
+HISTORY_SERIES = (
+    "global-energy",
+    "part-energy",
+    "section-force",
+    "node-displacement",
+)
 
 
 def identify_result(path: Path) -> ResultKind | None:
@@ -149,13 +155,18 @@ def inspect_result(
     elif result_kind == "lsdyna-binout":
         fields = []
         actions = _binout_actions(metadata)
+        history_series = list(HISTORY_SERIES) if "export-time-history" in actions else []
         result_set = [input_path.name]
         solver = "ls-dyna"
     else:
         fields = _ERFH5_FIELDS
         actions = ["create-result-preview", "create-contour-animation"]
+        history_series = []
         result_set = [input_path.name]
         solver = "erfh5"
+
+    if result_kind == "lsdyna-d3plot":
+        history_series = []
 
     notes = ["Technical-feasibility output only; confirm engineering result definitions before design use."]
     if result_kind == "lsdyna-binout" and "create-force-stroke-plot" in actions:
@@ -171,6 +182,7 @@ def inspect_result(
             fields=fields,
             timestep_count=metadata.get("timestep_count") or metadata.get("state_count"),
             supported_actions=actions,
+            history_series=history_series,
             validation_notes=notes,
         )
     )

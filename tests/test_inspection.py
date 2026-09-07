@@ -88,6 +88,20 @@ def test_d3plot_inspection_reports_ordered_result_family(settings_for, fake_meta
     ]
 
 
+def test_binout_inspection_exposes_allowed_history_series(settings_for, fake_metadata_probe):
+    """The UI must receive export choices from MCP rather than hard-code them."""
+    from paraview_mcp_server.inspection import inspect_result
+
+    path = settings_for.input_root / "binout"
+    path.touch()
+
+    result = inspect_result(path, settings_for, metadata_probe=fake_metadata_probe)
+
+    assert result["history_series"] == [
+        "global-energy", "part-energy", "section-force", "node-displacement"
+    ]
+
+
 def test_unsupported_input_returns_no_actions(settings_for, fake_metadata_probe):
     """Unsupported inputs cannot accidentally enable a processing operation."""
     from paraview_mcp_server.inspection import inspect_result

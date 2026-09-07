@@ -75,6 +75,7 @@ class InspectionResponse(ContractModel):
     fields: list[FieldInfo] = []
     timestep_count: int | None = None
     supported_actions: list[ActionId] = []
+    history_series: list[str] = []
     validation_notes: list[str] = []
     error: ErrorDetail | None = None
 
