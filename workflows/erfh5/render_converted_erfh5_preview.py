@@ -19,10 +19,32 @@ from paraview.simple import (
 )
 
 
+FIELDS = {
+    "max-plastic-strain": ("CELLS", "MaxPlasticStrain"),
+    "displacement": ("POINTS", "Displacement"),
+}
+CAMERAS = {"isometric", "front", "side", "top"}
+
+
+def apply_camera(view, camera: str) -> None:
+    if camera == "front":
+        view.CameraPosition = [1.0, 0.0, 0.0]
+        view.CameraViewUp = [0.0, 0.0, 1.0]
+    elif camera == "side":
+        view.CameraPosition = [0.0, 1.0, 0.0]
+        view.CameraViewUp = [0.0, 0.0, 1.0]
+    elif camera == "top":
+        view.CameraPosition = [0.0, 0.0, 1.0]
+        view.CameraViewUp = [0.0, 1.0, 0.0]
+    view.CameraParallelProjection = 1
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Render a deformed, strain-coloured converted ERFH5 VTK file.")
     parser.add_argument("input", type=Path, help="Converted VTK frame")
     parser.add_argument("output", type=Path, help="PNG image to create")
+    parser.add_argument("--field", choices=FIELDS, default="max-plastic-strain")
+    parser.add_argument("--camera", choices=CAMERAS, default="isometric")
     arguments = parser.parse_args()
     arguments.output.parent.mkdir(parents=True, exist_ok=True)
 
@@ -36,18 +58,23 @@ def main() -> None:
     view.ViewSize = [1200, 800]
     display = Show(warped_mesh, view)
     display.Representation = "Surface"
-    ColorBy(display, ("CELLS", "MaxPlasticStrain"))
+    ColorBy(display, FIELDS[arguments.field])
 
-    colour_map = GetColorTransferFunction("MaxPlasticStrain")
-    opacity_map = GetOpacityTransferFunction("MaxPlasticStrain")
-    colour_map.RescaleTransferFunction(0.0, 1.3)
-    opacity_map.RescaleTransferFunction(0.0, 1.3)
+    array_name = FIELDS[arguments.field][1]
+    colour_map = GetColorTransferFunction(array_name)
+    opacity_map = GetOpacityTransferFunction(array_name)
+    if arguments.field == "max-plastic-strain":
+        colour_map.RescaleTransferFunction(0.0, 1.3)
+        opacity_map.RescaleTransferFunction(0.0, 1.3)
+    else:
+        display.RescaleTransferFunctionToDataRange(True)
     display.SetScalarBarVisibility(view, True)
     view.UseColorPaletteForBackground = 0
     view.Background = [1.0, 1.0, 1.0]
     view.OrientationAxesVisibility = 0
     view.CameraParallelProjection = 1
     ResetCamera(view)
+    apply_camera(view, arguments.camera)
     view.CameraParallelScale *= 0.4
     scalar_bar = GetScalarBar(colour_map, view)
     scalar_bar.TitleColor = [0.0, 0.0, 0.0]

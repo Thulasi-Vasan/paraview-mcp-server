@@ -15,6 +15,7 @@ from .workflows import (
     create_erfh5_animation,
     create_lsdyna_animation,
     create_lsdyna_plots,
+    create_result_preview as create_preview_workflow,
     inspect_result,
 )
 
@@ -48,6 +49,17 @@ def create_force_stroke_and_energy_plots(binout_path: str) -> dict:
     from pathlib import Path
 
     return create_lsdyna_plots(Path(binout_path))
+
+
+@mcp.tool()
+def create_result_preview(
+    result_path: str,
+    field: str | None = None,
+    timestep: int = -1,
+    camera: str = "isometric",
+) -> dict:
+    """Create a static PNG preview for an inspected supported result field."""
+    return create_preview_workflow(Path(result_path), field, timestep, camera)
 
 
 if __name__ == "__main__":

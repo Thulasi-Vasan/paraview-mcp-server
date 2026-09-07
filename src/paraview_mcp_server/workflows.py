@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
-from .contracts import ResultKind
+from .contracts import ActionResult, Artifact, Publication, ResultKind, model_dict
 from .inspection import identify_result, inspect_result as inspect_capabilities
 from .storage import publish_artifact
 from .settings import McpSettings, validate_input_file
@@ -19,6 +19,7 @@ SCRIPTS = PROJECT_ROOT / "workflows"
 SETTINGS = McpSettings.from_environment()
 OUTPUT_ROOT = SETTINGS.output_root
 PVBATCH = SETTINGS.pvbatch
+CAMERAS = {"isometric", "front", "side", "top"}
 
 
 def run_command(command: list[str]) -> None:
@@ -50,6 +51,16 @@ def _result(artifact: Path, publication_key: str, **details: object) -> dict[str
     }
 
 
+def _contract_publication(artifact: Path, publication_key: str) -> Publication:
+    publication = publish_artifact(artifact, publication_key)
+    status = str(publication["status"]).replace("_", "-")
+    return Publication(
+        status=status,
+        s3_uri=publication.get("s3_uri"),
+        url=publication.get("url"),
+    )
+
+
 def inspect_result(
     input_path: Path,
     *,
@@ -57,6 +68,93 @@ def inspect_result(
 ) -> dict[str, object]:
     """Return contract-versioned capabilities for a configured local input."""
     return inspect_capabilities(input_path, SETTINGS, metadata_probe=metadata_probe)
+
+
+def create_result_preview(
+    result_path: Path,
+    field: str | None = None,
+    timestep: int = -1,
+    camera: str = "isometric",
+) -> dict[str, object]:
+    """Create a bounded static PNG preview of an inspected result field."""
+    if camera not in CAMERAS:
+        raise ValueError("camera must be one of: isometric, front, side, top")
+    if timestep < -1:
+        raise ValueError("timestep must be -1 or a non-negative index")
+
+    input_file = _input_file(result_path)
+    inspection = inspect_result(input_file)
+    if inspection["status"] != "supported" or "create-result-preview" not in inspection["supported_actions"]:
+        raise ValueError("result does not support a static preview")
+    available_fields = [str(item["id"]) for item in inspection["fields"]]
+    selected_field = field or (available_fields[0] if available_fields else None)
+    if selected_field not in available_fields:
+        raise ValueError("field is not available for this result")
+
+    run_dir = _run_directory("result_preview")
+    output = run_dir / "result_preview.png"
+    result_kind = inspection["result_kind"]
+    if result_kind == "lsdyna-d3plot":
+        run_command(
+            [
+                str(PVBATCH),
+                str(SCRIPTS / "lsdyna" / "render_result_preview.py"),
+                str(input_file),
+                str(output),
+                "--field",
+                selected_field,
+                "--timestep",
+                str(timestep),
+                "--camera",
+                camera,
+            ]
+        )
+    elif result_kind == "erfh5":
+        states = run_dir / "states"
+        run_command(
+            [
+                sys.executable,
+                str(SCRIPTS / "erfh5" / "convert_erfh5_to_vtk.py"),
+                str(input_file),
+                str(states),
+                "--state-count",
+                "1",
+            ]
+        )
+        run_command(
+            [
+                str(PVBATCH),
+                str(SCRIPTS / "erfh5" / "render_converted_erfh5_preview.py"),
+                str(states / "frame_0000.vtk"),
+                str(output),
+                "--field",
+                selected_field,
+                "--camera",
+                camera,
+            ]
+        )
+    else:  # Inspection allow-list makes this defensive branch unreachable.
+        raise ValueError("result does not support a static preview")
+
+    return model_dict(
+        ActionResult(
+            run_id=run_dir.name,
+            status="complete",
+            input_id=str(inspection["input_id"]),
+            action_id="create-result-preview",
+            effective_parameters={"field": selected_field, "timestep": timestep, "camera": camera},
+            artifacts=[
+                Artifact(
+                    id="result-preview",
+                    label="Result preview",
+                    media_type="image/png",
+                    local_path=str(output),
+                    publication=_contract_publication(output, f"previews/{run_dir.name}/{output.name}"),
+                )
+            ],
+            validation_notes=list(inspection.get("validation_notes", [])),
+        )
+    )
 
 
 def create_lsdyna_animation(d3plot_path: Path, max_frames: int = 24, fps: float = 10.0) -> dict[str, object]:
