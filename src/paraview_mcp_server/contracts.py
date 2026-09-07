@@ -89,6 +89,7 @@ class ActionResult(ContractModel):
     action_id: ActionId | None = None
     effective_parameters: dict[str, object] = {}
     artifacts: list[Artifact]
+    metadata: dict[str, object] = {}
     validation_notes: list[str] = []
     error: ErrorDetail | None = None
 

@@ -13,9 +13,12 @@ load_dotenv(PROJECT_ROOT / ".env")
 
 from .workflows import (
     create_contour_animation as run_contour_animation,
+    create_energy_balance_plot as run_energy_balance_plot,
+    create_force_stroke_plot as run_force_stroke_plot,
     create_lsdyna_plots,
     create_result_preview as create_preview_workflow,
     inspect_result,
+    export_time_history as run_time_history_export,
 )
 
 
@@ -87,6 +90,24 @@ def create_contour_animation(
         fps=fps,
         camera=camera,
     )
+
+
+@mcp.tool()
+def create_energy_balance_plot(binout_path: str) -> dict:
+    """Create only the LS-DYNA global energy-balance PNG."""
+    return run_energy_balance_plot(Path(binout_path))
+
+
+@mcp.tool()
+def create_force_stroke_plot(binout_path: str) -> dict:
+    """Create only the LS-DYNA force-versus-stroke PNG with limitations."""
+    return run_force_stroke_plot(Path(binout_path))
+
+
+@mcp.tool()
+def export_time_history(binout_path: str, series: str) -> dict:
+    """Export one allow-listed LS-DYNA binout history series as CSV."""
+    return run_time_history_export(Path(binout_path), series)
 
 
 if __name__ == "__main__":

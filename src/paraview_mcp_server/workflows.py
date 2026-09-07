@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import uuid
@@ -20,6 +21,7 @@ SETTINGS = McpSettings.from_environment()
 OUTPUT_ROOT = SETTINGS.output_root
 PVBATCH = SETTINGS.pvbatch
 CAMERAS = {"isometric", "front", "side", "top"}
+HISTORY_SERIES = {"global-energy", "part-energy", "section-force", "node-displacement"}
 
 
 def run_command(command: list[str]) -> None:
@@ -250,6 +252,130 @@ def create_contour_animation(
             ],
             validation_notes=list(inspection.get("validation_notes", [])),
         )
+    )
+
+
+def read_history_metadata(path: Path) -> dict[str, object]:
+    """Read extractor metadata that describes branch and selection provenance."""
+    with path.open(encoding="utf-8") as metadata_file:
+        payload = json.load(metadata_file)
+    if not isinstance(payload, dict):
+        raise RuntimeError("History extractor metadata must be a JSON object")
+    return payload
+
+
+def _history_input(binout_path: Path, action: str) -> tuple[Path, dict[str, object]]:
+    input_file = _input_file(binout_path)
+    inspection = inspect_result(input_file)
+    if inspection["status"] != "supported" or inspection["result_kind"] != "lsdyna-binout":
+        raise ValueError("history tools require an LS-DYNA binout file")
+    if action not in inspection["supported_actions"]:
+        raise ValueError(f"result does not support {action}")
+    return input_file, inspection
+
+
+def _history_result(
+    *,
+    run_dir: Path,
+    input_id: str,
+    action_id: str,
+    artifact: Path,
+    artifact_id: str,
+    label: str,
+    media_type: str,
+    validation_notes: list[str],
+    metadata: dict[str, object] | None = None,
+) -> dict[str, object]:
+    return model_dict(
+        ActionResult(
+            run_id=run_dir.name,
+            status="complete",
+            input_id=input_id,
+            action_id=action_id,
+            artifacts=[
+                Artifact(
+                    id=artifact_id,
+                    label=label,
+                    media_type=media_type,
+                    local_path=str(artifact),
+                    publication=_contract_publication(artifact, f"histories/{run_dir.name}/{artifact.name}"),
+                )
+            ],
+            metadata=metadata or {},
+            validation_notes=validation_notes,
+        )
+    )
+
+
+def create_energy_balance_plot(binout_path: Path) -> dict[str, object]:
+    """Create only the global energy-balance PNG from a supported binout."""
+    input_file, inspection = _history_input(binout_path, "create-energy-balance-plot")
+    run_dir, csv_dir = _run_directory("energy_balance"), None
+    csv_dir = run_dir / "csv"
+    csv_path = csv_dir / "energy_balance.csv"
+    output = run_dir / "energy_balance.png"
+    run_command([sys.executable, str(SCRIPTS / "lsdyna" / "extract_binout_histories.py"), str(input_file), str(csv_dir), "--product", "energy"])
+    run_command([str(PVBATCH), str(SCRIPTS / "lsdyna" / "render_binout_charts.py"), str(csv_path), str(output), "--chart-id", "energy-balance"])
+    notes = list(inspection.get("validation_notes", []))
+    notes.append("Energy definitions and result-file units require engineering confirmation.")
+    return _history_result(
+        run_dir=run_dir,
+        input_id=str(inspection["input_id"]),
+        action_id="create-energy-balance-plot",
+        artifact=output,
+        artifact_id="energy-balance",
+        label="Energy balance",
+        media_type="image/png",
+        validation_notes=notes,
+    )
+
+
+def create_force_stroke_plot(binout_path: Path) -> dict[str, object]:
+    """Create only the force-versus-stroke PNG with explicit limitations."""
+    input_file, inspection = _history_input(binout_path, "create-force-stroke-plot")
+    run_dir, csv_dir = _run_directory("force_stroke"), None
+    csv_dir = run_dir / "csv"
+    csv_path = csv_dir / "force_vs_stroke.csv"
+    metadata_path = csv_dir / "force_vs_stroke.metadata.json"
+    output = run_dir / "force_vs_stroke.png"
+    run_command([sys.executable, str(SCRIPTS / "lsdyna" / "extract_binout_histories.py"), str(input_file), str(csv_dir), "--product", "force"])
+    run_command([str(PVBATCH), str(SCRIPTS / "lsdyna" / "render_binout_charts.py"), str(csv_path), str(output), "--chart-id", "force-stroke"])
+    metadata = read_history_metadata(metadata_path)
+    notes = list(inspection.get("validation_notes", []))
+    notes.append("Unvalidated force-versus-stroke: section/node selection is algorithmic, units are not normalized, and magnitude removes sign.")
+    return _history_result(
+        run_dir=run_dir,
+        input_id=str(inspection["input_id"]),
+        action_id="create-force-stroke-plot",
+        artifact=output,
+        artifact_id="force-stroke",
+        label="Force versus stroke",
+        media_type="image/png",
+        validation_notes=notes,
+        metadata=metadata,
+    )
+
+
+def export_time_history(binout_path: Path, series: str) -> dict[str, object]:
+    """Export one allow-listed binout history series as CSV."""
+    if series not in HISTORY_SERIES:
+        choices = ", ".join(sorted(HISTORY_SERIES))
+        raise ValueError(f"series must be one of: {choices}")
+    input_file, inspection = _history_input(binout_path, "export-time-history")
+    run_dir, csv_dir = _run_directory("time_history"), None
+    csv_dir = run_dir / "csv"
+    output = csv_dir / f"{series}.csv"
+    run_command([sys.executable, str(SCRIPTS / "lsdyna" / "extract_binout_histories.py"), str(input_file), str(csv_dir), "--product", "series", "--series", series])
+    return _history_result(
+        run_dir=run_dir,
+        input_id=str(inspection["input_id"]),
+        action_id="export-time-history",
+        artifact=output,
+        artifact_id=series,
+        label=series.replace("-", " ").title(),
+        media_type="text/csv",
+        validation_notes=list(inspection.get("validation_notes", [])),
+        metadata={"series": series},
     )
 
 
