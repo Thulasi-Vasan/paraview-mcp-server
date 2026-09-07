@@ -1,0 +1,60 @@
+"""Render bounded LS-DYNA d3plot contour-animation frames with ParaView."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from paraview.simple import ColorBy, GetActiveViewOrCreate, OpenDataFile, Render, SaveScreenshot, Show, WarpByVector
+
+
+FIELDS = {"effective-plastic-strain": ("CELLS", "EffPlastStrn")}
+CAMERAS = {"isometric", "front", "side", "top"}
+
+
+def apply_camera(view, camera: str) -> None:
+    if camera == "front":
+        view.CameraPosition, view.CameraViewUp = [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]
+    elif camera == "side":
+        view.CameraPosition, view.CameraViewUp = [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]
+    elif camera == "top":
+        view.CameraPosition, view.CameraViewUp = [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]
+    view.CameraParallelProjection = 1
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path)
+    parser.add_argument("frames_directory", type=Path)
+    parser.add_argument("--field", choices=FIELDS, required=True)
+    parser.add_argument("--sample-count", type=int, required=True)
+    parser.add_argument("--camera", choices=CAMERAS, default="isometric")
+    arguments = parser.parse_args()
+    arguments.frames_directory.mkdir(parents=True, exist_ok=True)
+    reader = OpenDataFile(str(arguments.input))
+    reader.UpdatePipeline()
+    timesteps = list(reader.TimestepValues)
+    if not timesteps:
+        raise RuntimeError("No timesteps were reported by the LS-DYNA reader")
+    if arguments.sample_count < len(timesteps):
+        indices = [round(index * (len(timesteps) - 1) / (arguments.sample_count - 1)) for index in range(arguments.sample_count)] if arguments.sample_count > 1 else [len(timesteps) - 1]
+        timesteps = [timesteps[index] for index in sorted(set(indices))]
+    deformation = WarpByVector(Input=reader)
+    deformation.Vectors = ["POINTS", "Deflection"]
+    view = GetActiveViewOrCreate("RenderView")
+    view.ViewSize, view.Background = [1280, 720], [0.12, 0.12, 0.12]
+    display = Show(deformation, view)
+    ColorBy(display, FIELDS[arguments.field])
+    display.RescaleTransferFunctionToDataRange(True)
+    display.SetScalarBarVisibility(view, True)
+    for index, timestep in enumerate(timesteps):
+        deformation.UpdatePipeline(timestep)
+        if index == 0:
+            view.ResetCamera()
+            apply_camera(view, arguments.camera)
+        Render(view)
+        SaveScreenshot(str(arguments.frames_directory / f"frame_{index:04d}.png"), view, ImageResolution=[1280, 720])
+
+
+if __name__ == "__main__":
+    main()

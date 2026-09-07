@@ -157,6 +157,102 @@ def create_result_preview(
     )
 
 
+def create_contour_animation(
+    result_path: Path,
+    field: str,
+    sample_count: int = 24,
+    fps: float = 10.0,
+    camera: str = "isometric",
+) -> dict[str, object]:
+    """Create a bounded GIF contour animation for an inspected result field."""
+    if not 1 <= sample_count <= 120:
+        raise ValueError("sample_count must be between 1 and 120")
+    if not 0 < fps <= 60:
+        raise ValueError("fps must be between 0 and 60")
+    if camera not in CAMERAS:
+        raise ValueError("camera must be one of: isometric, front, side, top")
+
+    input_file = _input_file(result_path)
+    inspection = inspect_result(input_file)
+    if inspection["status"] != "supported" or "create-contour-animation" not in inspection["supported_actions"]:
+        raise ValueError("result does not support a contour animation")
+    available_fields = [str(item["id"]) for item in inspection["fields"]]
+    if field not in available_fields:
+        raise ValueError("field is not available for this result")
+
+    run_dir = _run_directory("contour_animation")
+    frames = run_dir / "frames"
+    gif = run_dir / "contour_animation.gif"
+    result_kind = inspection["result_kind"]
+    if result_kind == "lsdyna-d3plot":
+        run_command(
+            [
+                str(PVBATCH),
+                str(SCRIPTS / "lsdyna" / "render_contour_animation.py"),
+                str(input_file),
+                str(frames),
+                "--field",
+                field,
+                "--sample-count",
+                str(sample_count),
+                "--camera",
+                camera,
+            ]
+        )
+    elif result_kind == "erfh5":
+        states = run_dir / "states"
+        run_command(
+            [
+                sys.executable,
+                str(SCRIPTS / "erfh5" / "convert_erfh5_to_vtk.py"),
+                str(input_file),
+                str(states),
+                "--state-count",
+                str(sample_count),
+            ]
+        )
+        run_command(
+            [
+                str(PVBATCH),
+                str(SCRIPTS / "erfh5" / "render_contour_animation.py"),
+                str(states / "series.pvd"),
+                str(frames),
+                "--field",
+                field,
+                "--camera",
+                camera,
+            ]
+        )
+    else:  # Inspection allow-list makes this defensive branch unreachable.
+        raise ValueError("result does not support a contour animation")
+    run_command([sys.executable, str(SCRIPTS / "assemble_gif.py"), str(frames), str(gif), "--fps", str(fps)])
+
+    return model_dict(
+        ActionResult(
+            run_id=run_dir.name,
+            status="complete",
+            input_id=str(inspection["input_id"]),
+            action_id="create-contour-animation",
+            effective_parameters={
+                "field": field,
+                "sample_count": sample_count,
+                "fps": fps,
+                "camera": camera,
+            },
+            artifacts=[
+                Artifact(
+                    id="contour-animation",
+                    label="Contour animation",
+                    media_type="image/gif",
+                    local_path=str(gif),
+                    publication=_contract_publication(gif, f"animations/{run_dir.name}/{gif.name}"),
+                )
+            ],
+            validation_notes=list(inspection.get("validation_notes", [])),
+        )
+    )
+
+
 def create_lsdyna_animation(d3plot_path: Path, max_frames: int = 24, fps: float = 10.0) -> dict[str, object]:
     input_file = _input_file(d3plot_path)
     if identify_result(input_file) != "lsdyna-d3plot":

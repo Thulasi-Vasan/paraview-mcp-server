@@ -12,8 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(PROJECT_ROOT / ".env")
 
 from .workflows import (
-    create_erfh5_animation,
-    create_lsdyna_animation,
+    create_contour_animation as run_contour_animation,
     create_lsdyna_plots,
     create_result_preview as create_preview_workflow,
     inspect_result,
@@ -37,9 +36,19 @@ def create_strain_animation(result_path: str, solver: str, sample_count: int = 2
     from pathlib import Path
 
     if solver == "ls-dyna":
-        return create_lsdyna_animation(Path(result_path), sample_count, fps)
+        return run_contour_animation(
+            result_path=Path(result_path),
+            field="effective-plastic-strain",
+            sample_count=sample_count,
+            fps=fps,
+        )
     if solver == "erfh5":
-        return create_erfh5_animation(Path(result_path), sample_count, fps)
+        return run_contour_animation(
+            result_path=Path(result_path),
+            field="max-plastic-strain",
+            sample_count=sample_count,
+            fps=fps,
+        )
     return {"status": "not_supported", "message": "solver must be 'ls-dyna' or 'erfh5'"}
 
 
@@ -60,6 +69,24 @@ def create_result_preview(
 ) -> dict:
     """Create a static PNG preview for an inspected supported result field."""
     return create_preview_workflow(Path(result_path), field, timestep, camera)
+
+
+@mcp.tool()
+def create_contour_animation(
+    result_path: str,
+    field: str,
+    sample_count: int = 24,
+    fps: float = 10.0,
+    camera: str = "isometric",
+) -> dict:
+    """Create a bounded GIF for an inspected supported result field."""
+    return run_contour_animation(
+        result_path=Path(result_path),
+        field=field,
+        sample_count=sample_count,
+        fps=fps,
+        camera=camera,
+    )
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ class McpToolContractTest(unittest.TestCase):
                 "create_strain_animation",
                 "create_force_stroke_and_energy_plots",
                 "create_result_preview",
+                "create_contour_animation",
             },
         )
 
