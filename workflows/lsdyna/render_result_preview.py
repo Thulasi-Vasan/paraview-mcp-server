@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from math import dist, sqrt
 from pathlib import Path
 
 from paraview.simple import ColorBy, GetActiveViewOrCreate, OpenDataFile, SaveScreenshot, Show, WarpByVector
@@ -13,15 +14,19 @@ CAMERAS = {"isometric", "front", "side", "top"}
 
 
 def apply_camera(view, camera: str) -> None:
-    if camera == "front":
-        view.CameraPosition = [1.0, 0.0, 0.0]
-        view.CameraViewUp = [0.0, 0.0, 1.0]
-    elif camera == "side":
-        view.CameraPosition = [0.0, 1.0, 0.0]
-        view.CameraViewUp = [0.0, 0.0, 1.0]
-    elif camera == "top":
-        view.CameraPosition = [0.0, 0.0, 1.0]
-        view.CameraViewUp = [0.0, 1.0, 0.0]
+    poses = {
+        "isometric": ([1.0 / sqrt(3)] * 3, [0.0, 0.0, 1.0]),
+        "front": ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+        "side": ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+        "top": ([0.0, 0.0, 1.0], [0.0, 1.0, 0.0]),
+    }
+    if camera in poses:
+        axis, up = poses[camera]
+        focal_point = list(view.CameraFocalPoint)
+        distance_from_model = dist(view.CameraPosition, focal_point)
+        view.CameraFocalPoint = focal_point
+        view.CameraPosition = [focal_point[index] + axis[index] * distance_from_model for index in range(3)]
+        view.CameraViewUp = up
     view.CameraParallelProjection = 1
 
 
