@@ -22,6 +22,15 @@ def apply_camera(view, camera: str) -> None:
     view.CameraParallelProjection = 1
 
 
+def render_frame(reader, deformation, view, timestep: float, output: Path) -> None:
+    """Advance every pipeline participant before saving this timestep's frame."""
+    reader.UpdatePipeline(timestep)
+    deformation.UpdatePipeline(timestep)
+    view.ViewTime = timestep
+    Render(view)
+    SaveScreenshot(str(output), view, ImageResolution=[1280, 720])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
@@ -48,12 +57,10 @@ def main() -> None:
     display.RescaleTransferFunctionToDataRange(True)
     display.SetScalarBarVisibility(view, True)
     for index, timestep in enumerate(timesteps):
-        deformation.UpdatePipeline(timestep)
         if index == 0:
             view.ResetCamera()
             apply_camera(view, arguments.camera)
-        Render(view)
-        SaveScreenshot(str(arguments.frames_directory / f"frame_{index:04d}.png"), view, ImageResolution=[1280, 720])
+        render_frame(reader, deformation, view, timestep, arguments.frames_directory / f"frame_{index:04d}.png")
 
 
 if __name__ == "__main__":
