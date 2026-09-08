@@ -63,3 +63,17 @@ def test_requested_camera_looks_at_the_model_centre(monkeypatch, relative_path, 
     assert view.CameraPosition == [10.0 + axis[0] * distance, 20.0 + axis[1] * distance, 30.0 + axis[2] * distance]
     assert view.CameraViewUp == up
     assert view.CameraParallelProjection == 1
+
+
+@pytest.mark.parametrize("camera, expected", [("top", 1.0), ("isometric", 1.0), ("front", 0.35), ("side", 0.35)])
+@pytest.mark.parametrize(
+    "relative_path",
+    [
+        "workflows/erfh5/render_contour_animation.py",
+        "workflows/erfh5/render_converted_erfh5_preview.py",
+    ],
+)
+def test_erfh5_edge_on_views_use_translucent_surfaces(monkeypatch, relative_path, camera, expected):
+    renderer = _renderer_module(monkeypatch, relative_path)
+
+    assert renderer.surface_opacity(camera) == expected

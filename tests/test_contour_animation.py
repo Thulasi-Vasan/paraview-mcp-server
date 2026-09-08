@@ -77,6 +77,29 @@ def test_contour_animation_routes_d3plot_to_mcp_renderer(monkeypatch, animation_
     }
 
 
+def test_contour_animation_defaults_to_top_camera(monkeypatch, animation_environment):
+    """Unspecified views use the useful top-down contour framing."""
+    from paraview_mcp_server import workflows
+
+    settings, commands = animation_environment
+    d3plot = settings.input_root / "d3plot"
+    d3plot.touch()
+    monkeypatch.setattr(
+        workflows,
+        "inspect_result",
+        lambda path: {
+            "status": "supported", "input_id": "d3plot", "result_kind": "lsdyna-d3plot",
+            "fields": [{"id": "effective-plastic-strain"}], "supported_actions": ["create-contour-animation"],
+            "validation_notes": [],
+        },
+    )
+
+    result = workflows.create_contour_animation(d3plot, field="effective-plastic-strain")
+
+    assert commands[0][-1] == "top"
+    assert result["effective_parameters"]["camera"] == "top"
+
+
 def test_legacy_strain_tool_delegates_to_contour_animation(monkeypatch):
     """Existing callers retain a working strain-animation entry point."""
     from paraview_mcp_server import server

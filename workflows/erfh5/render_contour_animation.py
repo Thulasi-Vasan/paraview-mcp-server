@@ -14,6 +14,10 @@ FIELDS = {"max-plastic-strain": ("CELLS", "MaxPlasticStrain"), "displacement": (
 CAMERAS = {"isometric", "front", "side", "top"}
 
 
+def surface_opacity(camera: str) -> float:
+    return 0.35 if camera in {"front", "side"} else 1.0
+
+
 def apply_camera(view, camera: str) -> None:
     poses = {
         "isometric": ([1.0 / sqrt(3)] * 3, [0.0, 0.0, 1.0]),
@@ -36,7 +40,7 @@ def main() -> None:
     parser.add_argument("input", type=Path)
     parser.add_argument("frames_directory", type=Path)
     parser.add_argument("--field", choices=FIELDS, required=True)
-    parser.add_argument("--camera", choices=CAMERAS, default="isometric")
+    parser.add_argument("--camera", choices=CAMERAS, default="top")
     arguments = parser.parse_args()
     arguments.frames_directory.mkdir(parents=True, exist_ok=True)
     collection = ElementTree.parse(arguments.input).getroot().find("Collection")
@@ -52,6 +56,7 @@ def main() -> None:
         warped = WarpByVector(Input=reader)
         warped.Vectors = ["POINTS", "Displacement"]
         display = Show(warped, view)
+        display.Opacity = surface_opacity(arguments.camera)
         ColorBy(display, FIELDS[arguments.field])
         display.RescaleTransferFunctionToDataRange(True)
         display.SetScalarBarVisibility(view, True)

@@ -68,7 +68,7 @@ def create_result_preview(
     result_path: str,
     field: str | None = None,
     timestep: int = -1,
-    camera: str = "isometric",
+    camera: str = "top",
 ) -> dict:
     """Create a static PNG preview for an inspected supported result field."""
     return create_preview_workflow(Path(result_path), field, timestep, camera)
@@ -80,7 +80,7 @@ def create_contour_animation(
     field: str,
     sample_count: int = 24,
     fps: float = 10.0,
-    camera: str = "isometric",
+    camera: str = "top",
 ) -> dict:
     """Create a bounded GIF for an inspected supported result field."""
     return run_contour_animation(

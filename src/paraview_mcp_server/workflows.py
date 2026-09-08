@@ -75,7 +75,7 @@ def create_result_preview(
     result_path: Path,
     field: str | None = None,
     timestep: int = -1,
-    camera: str = "isometric",
+    camera: str = "top",
 ) -> dict[str, object]:
     """Create a bounded static PNG preview of an inspected result field."""
     if camera not in CAMERAS:
@@ -163,7 +163,7 @@ def create_contour_animation(
     field: str,
     sample_count: int = 24,
     fps: float = 10.0,
-    camera: str = "isometric",
+    camera: str = "top",
 ) -> dict[str, object]:
     """Create a bounded GIF contour animation for an inspected result field."""
     if not 1 <= sample_count <= 120:

@@ -36,7 +36,7 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     parser.add_argument("--field", choices=FIELDS, required=True)
     parser.add_argument("--timestep", type=int, default=-1)
-    parser.add_argument("--camera", choices=CAMERAS, default="isometric")
+    parser.add_argument("--camera", choices=CAMERAS, default="top")
     arguments = parser.parse_args()
     arguments.output.parent.mkdir(parents=True, exist_ok=True)
 

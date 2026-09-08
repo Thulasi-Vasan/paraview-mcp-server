@@ -45,7 +45,7 @@ def main() -> None:
     parser.add_argument("frames_directory", type=Path)
     parser.add_argument("--field", choices=FIELDS, required=True)
     parser.add_argument("--sample-count", type=int, required=True)
-    parser.add_argument("--camera", choices=CAMERAS, default="isometric")
+    parser.add_argument("--camera", choices=CAMERAS, default="top")
     arguments = parser.parse_args()
     arguments.frames_directory.mkdir(parents=True, exist_ok=True)
     reader = OpenDataFile(str(arguments.input))

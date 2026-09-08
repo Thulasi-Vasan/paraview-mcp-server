@@ -27,6 +27,10 @@ FIELDS = {
 CAMERAS = {"isometric", "front", "side", "top"}
 
 
+def surface_opacity(camera: str) -> float:
+    return 0.35 if camera in {"front", "side"} else 1.0
+
+
 def apply_camera(view, camera: str) -> None:
     poses = {
         "isometric": ([1.0 / sqrt(3)] * 3, [0.0, 0.0, 1.0]),
@@ -49,7 +53,7 @@ def main() -> None:
     parser.add_argument("input", type=Path, help="Converted VTK frame")
     parser.add_argument("output", type=Path, help="PNG image to create")
     parser.add_argument("--field", choices=FIELDS, default="max-plastic-strain")
-    parser.add_argument("--camera", choices=CAMERAS, default="isometric")
+    parser.add_argument("--camera", choices=CAMERAS, default="top")
     arguments = parser.parse_args()
     arguments.output.parent.mkdir(parents=True, exist_ok=True)
 
@@ -62,6 +66,7 @@ def main() -> None:
     view = GetActiveViewOrCreate("RenderView")
     view.ViewSize = [1200, 800]
     display = Show(warped_mesh, view)
+    display.Opacity = surface_opacity(arguments.camera)
     display.Representation = "Surface"
     ColorBy(display, FIELDS[arguments.field])
 
