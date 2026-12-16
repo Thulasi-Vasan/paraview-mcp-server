@@ -1,0 +1,29 @@
+[project]
+name = "paraview-mcp-server"
+version = "0.1.0"
+description = "MCP server for headless solver-result post-processing with ParaView"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "boto3>=1.35",
+    "h5py>=3.12",
+    "lasso-python>=2.0.4",
+    "mcp[cli]>=1,<2",
+    "numpy>=2.0",
+    "pillow>=10.0",
+    "pydantic>=2.0",
+    "python-dotenv>=1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+markers = ["integration: requires local ParaView and ignored solver-result inputs"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
