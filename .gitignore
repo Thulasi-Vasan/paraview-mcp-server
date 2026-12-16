@@ -1,0 +1,13 @@
+# Local-only solver inputs, generated artifacts, credentials, and Python state
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+inputs/
+outputs/
+Inputs - References/
+*.erfh5
+d3plot*
+binout*
+
+.worktrees/
